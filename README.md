@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/sections/masthead-dark.svg" />
-  <img src="./assets/sections/masthead-light.svg" alt="Gaurav Kumar Yadav — Full Stack + AI/ML Developer, based in Lucknow, Uttar Pradesh, India" width="100%" />
+  <img src="./assets/sections/masthead-light.svg" alt="Gaurav Kumar Yadav - Full Stack + AI/ML Developer, based in Lucknow, Uttar Pradesh, India" width="100%" />
 </picture>
 
 <p><a href="https://ggauravky.vercel.app/">Portfolio&nbsp;↗</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://www.linkedin.com/in/gauravky/">LinkedIn&nbsp;↗</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="mailto:kumar.gaurav.yadav2007@gmail.com">Email&nbsp;↗</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://github.com/ggauravky">GitHub&nbsp;↗</a></p>
@@ -10,26 +10,26 @@
 <!-- streak:start -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/generated/streak-dark.svg" />
-  <img src="./assets/generated/streak-light.svg" alt="GitHub contribution streak — total contributions, current streak and longest streak" width="560" />
+  <img src="./assets/generated/streak-light.svg" alt="GitHub contribution streak - total contributions, current streak and longest streak" width="560" />
 </picture>
 <!-- streak:end -->
 
-From interfaces and APIs to data, real-time systems and retrieval — I like owning a product end to end and shipping it.
+From interfaces and APIs to data, real-time systems and retrieval - I like owning a product end to end and shipping it.
 
 ## What I build
 
-- **Frontend systems** — Responsive product interfaces with clear state. <sub>React · Next.js · TypeScript</sub>
-- **Backend & APIs** — Auth, business logic and reliable REST services. <sub>Node.js · Express · REST</sub>
-- **Data layer** — Schemas and storage shaped around the product. <sub>PostgreSQL · MongoDB · Prisma</sub>
-- **Real-time** — Live messaging, presence and event-driven UX. <sub>Socket.IO · WebSockets</sub>
-- **AI & retrieval** — Grounded retrieval and media-intelligence pipelines. <sub>Python · Embeddings · Vector search</sub>
-- **Shipping** — Repeatable builds and production delivery. <sub>Docker · Vercel · Render</sub>
+- **Frontend systems** - Responsive product interfaces with clear state. <sub>React · Next.js · TypeScript</sub>
+- **Backend & APIs** - Auth, business logic and reliable REST services. <sub>Node.js · Express · REST</sub>
+- **Data layer** - Schemas and storage shaped around the product. <sub>PostgreSQL · MongoDB · Prisma</sub>
+- **Real-time** - Live messaging, presence and event-driven UX. <sub>Socket.IO · WebSockets</sub>
+- **AI & retrieval** - Grounded retrieval and media-intelligence pipelines. <sub>Python · Embeddings · Vector search</sub>
+- **Shipping** - Repeatable builds and production delivery. <sub>Docker · Vercel · Render</sub>
 
 ## Selected work
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/projects/instax-dark.svg" />
-  <img src="./assets/projects/instax-light.svg" alt="InstaX — Full-stack social platform. A server-first social platform for posts, media, profiles, follows and notifications. Stack: Next.js 16, TypeScript, Prisma, PostgreSQL, Clerk." width="100%" />
+  <img src="./assets/projects/instax-light.svg" alt="InstaX - Full-stack social platform. A server-first social platform for posts, media, profiles, follows and notifications. Stack: Next.js 16, TypeScript, Prisma, PostgreSQL, Clerk." width="100%" />
 </picture>
 
 [Live ↗](https://instax-g.vercel.app/) · [Source ↗](https://github.com/ggauravky/InstaX)
@@ -38,7 +38,7 @@ From interfaces and APIs to data, real-time systems and retrieval — I like own
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/projects/insightaudio-dark.svg" />
-  <img src="./assets/projects/insightaudio-light.svg" alt="InsightAudio — AI meeting intelligence. Turns YouTube or local media into transcripts, structured notes and grounded Q&amp;A. Stack: Python, Whisper, LangChain, ChromaDB, Streamlit." width="100%" />
+  <img src="./assets/projects/insightaudio-light.svg" alt="InsightAudio - AI meeting intelligence. Turns YouTube or local media into transcripts, structured notes and grounded Q&amp;A. Stack: Python, Whisper, LangChain, ChromaDB, Streamlit." width="100%" />
 </picture>
 
 [Source ↗](https://github.com/ggauravky/InsightAudio)
@@ -47,7 +47,7 @@ From interfaces and APIs to data, real-time systems and retrieval — I like own
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/projects/smartmess-dark.svg" />
-  <img src="./assets/projects/smartmess-light.svg" alt="SmartMess — Hostel operations platform. Digitizes hostel menus, attendance, meal feedback and complaint resolution. Stack: React, Node.js, Express, PostgreSQL, Supabase." width="100%" />
+  <img src="./assets/projects/smartmess-light.svg" alt="SmartMess - Hostel operations platform. Digitizes hostel menus, attendance, meal feedback and complaint resolution. Stack: React, Node.js, Express, PostgreSQL, Supabase." width="100%" />
 </picture>
 
 [Live ↗](https://smartmesslms.vercel.app/) · [Source ↗](https://github.com/ggauravky/SmartMess)
@@ -56,7 +56,7 @@ From interfaces and APIs to data, real-time systems and retrieval — I like own
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./assets/projects/truecert-dark.svg" />
-  <img src="./assets/projects/truecert-light.svg" alt="TrueCert — Certificate verification SaaS. Issues digital certificates with public verification, revocation and expiry handling. Stack: React, Node.js, MongoDB, Cloudinary, SHA-256." width="100%" />
+  <img src="./assets/projects/truecert-light.svg" alt="TrueCert - Certificate verification SaaS. Issues digital certificates with public verification, revocation and expiry handling. Stack: React, Node.js, MongoDB, Cloudinary, SHA-256." width="100%" />
 </picture>
 
 [Source ↗](https://github.com/ggauravky/TrueCert)
@@ -106,7 +106,7 @@ From interfaces and APIs to data, real-time systems and retrieval — I like own
 
 - Full-stack delivery with Next.js and typed APIs
 - Retrieval systems that cite their sources
-- Cleaner production workflows — CI, previews, observability
+- Cleaner production workflows - CI, previews, observability
 
 ## Identity
 
@@ -119,4 +119,4 @@ From interfaces and APIs to data, real-time systems and retrieval — I like own
 
 <p><a href="https://www.linkedin.com/in/gauravky/">LinkedIn&nbsp;↗</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://ggauravky.vercel.app/">Portfolio&nbsp;↗</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="mailto:kumar.gaurav.yadav2007@gmail.com">Email&nbsp;↗</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://leetcode.com/u/gauravky/">LeetCode&nbsp;↗</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="https://www.geeksforgeeks.org/profile/gauravky">GeeksforGeeks&nbsp;↗</a></p>
 
-<p><sub>This page rebuilds itself nightly — snapshots are fetched, validated and committed by <a href="./.github/workflows/update-profile.yml">GitHub Actions</a>.</sub></p>
+<p><sub>This page rebuilds itself nightly - snapshots are fetched, validated and committed by <a href="./.github/workflows/update-profile.yml">GitHub Actions</a>.</sub></p>
