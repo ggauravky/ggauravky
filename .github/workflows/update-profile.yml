@@ -3,7 +3,7 @@ name: Update profile activity
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 2 * * *"
+    - cron: "17 2,14 * * *"
   push:
     branches: [main]
     paths:
@@ -34,49 +34,32 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Restore streak health state
-        uses: actions/cache/restore@v4
-        with:
-          path: .cache/streak
-          key: streak-health-${{ github.run_id }}
-          restore-keys: |
-            streak-health-
+      - name: Test streak rules
+        working-directory: scripts
+        run: python -m unittest test_streak
 
-      - name: Render static sections from profile.json
+      - name: Render profile tiles
         run: python scripts/render-sections.py
 
-      - name: Build README from template
-        run: python scripts/build-readme.py
+      - name: Refresh streak and contribution history
+        run: python scripts/generate-activity.py
 
-      - name: Refresh streak snapshot (origin only, zero-guarded)
-        run: python scripts/update-streak.py --state-dir .cache/streak
-
-      - name: Refresh contribution calendar
-        run: python scripts/generate-contribution.py
-
-      - name: Refresh stats, languages and trophy case
+      - name: Refresh milestones and languages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/generate-stats.py
 
-      - name: Refresh tech-stack row
-        run: python scripts/generate-stack.py
+      - name: Build README
+        run: python scripts/build-readme.py
 
-      - name: Validate every asset before committing
+      - name: Validate before committing
         run: python scripts/validate-assets.py
-
-      - name: Save streak health state
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: .cache/streak
-          key: streak-health-${{ github.run_id }}
 
       - name: Commit changed profile assets only
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md assets/generated assets/sections assets/projects
+          git add README.md data/icons.json assets/generated assets/sections
           if git diff --cached --quiet; then
             echo "Profile activity is already current."
             exit 0

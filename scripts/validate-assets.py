@@ -3,7 +3,7 @@
 Fails on: unparseable SVG XML; embedded base64 images; blue hues anywhere in assets,
 profile data or workflow colour args; stroked rounded-rect "card" frames; camo/proxy
 hosts; anything other than exactly one streak block; README images that are not
-committed local files.
+committed local files; SVGs no longer used; snake.yml drifting from the shared palette.
 """
 
 from __future__ import annotations
@@ -13,6 +13,8 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
+
+from profile_theme import PALETTE
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "README.md"
@@ -52,10 +54,9 @@ def check_svg(path: Path, errors: list[str]) -> None:
         break
     for rect in root.iter(f"{SVG_NS}rect"):
         stroke = rect.get("stroke")
-        if stroke and stroke != "none" and rect.get("stroke-opacity", "1") not in ("0", "0.0") and float(rect.get("width", 0) or 0) > 40 and float(rect.get("height", 0) or 0) > 20:
+        if stroke and stroke != "none" and float(rect.get("width", 0) or 0) > 40 and float(rect.get("height", 0) or 0) > 20:
             errors.append(f"{rel}: stroked container rect (boxed card pattern)")
             break
-    # Streak card comes from a third party; it is the one SVG we check by computed hex only.
     check_colors(path, text, errors, strict_hex=True)
 
 
@@ -78,8 +79,19 @@ def check_readme(errors: list[str]) -> None:
                 print(f"warning: {msg} (produced by the snake workflow)")
             else:
                 errors.append(msg)
+    used = {ROOT / src[2:] for src in re.findall(r'(?:src|srcset)="([^"]+)"', text)}
+    for svg in sorted(set((ROOT / "assets").rglob("*.svg")) - used):
+        errors.append(f"{svg.relative_to(ROOT)}: not used by README.md")
     if re.search(r"\{\{[^}]+\}\}", text):
         errors.append("README.md: unresolved template placeholder")
+
+
+def check_snake_palette(errors: list[str]) -> None:
+    workflow = (ROOT / ".github" / "workflows" / "snake.yml").read_text(encoding="utf-8")
+    for mode, c in PALETTE.items():
+        dots = ",".join(c[f"ramp{i}"] for i in range(5))
+        if f"snake-{mode}.svg?color_snake={c['ink']}&color_dots={dots}&" not in workflow:
+            errors.append(f"snake.yml: {mode} colours differ from profile_theme.py")
 
 
 def main() -> int:
@@ -98,6 +110,7 @@ def main() -> int:
     check_colors(ROOT / "scripts" / "profile_theme.py", (ROOT / "scripts" / "profile_theme.py").read_text(encoding="utf-8"), errors, True)
     for wf in (ROOT / ".github" / "workflows").glob("*.yml"):
         check_colors(wf, wf.read_text(encoding="utf-8"), errors, strict_hex=True)
+    check_snake_palette(errors)
     check_readme(errors)
     if errors:
         print("Validation failed:")

@@ -1,82 +1,58 @@
-"""Build README.md from templates/README.template.md and data/profile.json (single source of truth)."""
+"""Build README.md from templates/README.template.md and data/profile.json."""
 
 from __future__ import annotations
 
 import re
 import sys
 
-from profile_theme import ROOT, STREAK_END, STREAK_START, esc, load_profile, picture, streak_block
+from profile_theme import ROOT, WIDE, esc, load_profile, picture
 
 TEMPLATE = ROOT / "templates" / "README.template.md"
 README = ROOT / "README.md"
-LINK_LABELS = {
-    "portfolio": "Portfolio",
-    "linkedin": "LinkedIn",
-    "github": "GitHub",
-    "email": "Email",
-    "leetcode": "LeetCode",
-    "geeksforgeeks": "GeeksforGeeks",
-}
-SEP = "&nbsp;&nbsp;·&nbsp;&nbsp;"
 
 
-def link_row(links: dict, keys: tuple[str, ...]) -> str:
-    return SEP.join(f'<a href="{esc(links[k])}">{LINK_LABELS[k]}&nbsp;↗</a>' for k in keys if k in links)
+def linked(href: str, content: str) -> str:
+    return f'<a href="{esc(href)}">{content}</a>'
 
 
-def projects(p: dict) -> str:
-    blocks: list[str] = []
-    for proj in p["featuredProjects"]:
-        links = []
-        if proj.get("live"):
-            links.append(f"[Live ↗]({proj['live']})")
-        links.append(f"[Source ↗]({proj['repository']})")
-        alt = f"{proj['name']} — {proj['category']}. {proj['summary']} Stack: {', '.join(proj['stack'])}."
-        plate = picture("projects/" + proj["slug"], alt)
-        blocks.append(plate + "\n\n" + " · ".join(links))
-    return "\n\n<br />\n\n".join(blocks)
+def links(p: dict, *keys: str) -> str:
+    """Links are images because GitHub paints text links blue."""
+    return "\n".join(linked(p["links"][k]["url"], picture(f"sections/link-{k}", p["links"][k]["label"], None)) for k in keys)
 
 
-def existing_streak_block() -> str | None:
-    """Keep whatever state update-streak.py last chose (healthy or fallback)."""
-    if not README.exists():
-        return None
-    match = re.search(re.escape(STREAK_START) + r".*?" + re.escape(STREAK_END), README.read_text(encoding="utf-8"), re.S)
-    return match.group(0) if match else None
+def project_row(proj: dict) -> str:
+    stack = ", ".join(proj["stack"])
+    target = proj.get("live") or proj["repository"]
+    where = "live site" if proj.get("live") else "repository"
+    left = picture(f"sections/project-{proj['slug']}", f"{proj['name']}: {proj['summary']} Open the {where}.")
+    right = picture(f"sections/built-{proj['slug']}", f"{proj['signal']} Built with {stack}. Read the source.")
+    return f"<p>{linked(target, left)}\n{linked(proj['repository'], right)}</p>"
 
 
 def render(p: dict) -> str:
-    text = TEMPLATE.read_text(encoding="utf-8")
-    journey_alt = "; ".join(
-        [f"Now: {p['role']['title']} at {p['role']['company']}"]
-        + [f"{e['credential']}, {e['institution']}" for e in p["education"]]
-    )
-    scalars = {
-        "name": p["name"],
-        "title": p["title"],
-        "location": p["location"],
-        "handle": p["handle"],
-        "stack_labels": ", ".join(s["label"] for s in p.get("stack", [])),
-        "journey_alt": journey_alt,
-    }
-    for key, value in scalars.items():
-        text = text.replace("{{" + key + "}}", value)
-    text = re.sub(
-        r"\{\{picture:([a-z/\-]+)\|([^|]*)\|([0-9%]+)\}\}",
-        lambda m: picture(m.group(1), m.group(2), m.group(3)),
-        text,
-    )
+    role = p["role"]
     blocks = {
-        "link_row": link_row(p["links"], ("portfolio", "linkedin", "email", "github")),
-        "streak_block": existing_streak_block() or streak_block(),
-        "summary": p.get("summary", ""),
+        "masthead": picture("sections/name", p["name"]) + "\n" + picture("sections/intro", f"{p['title']}. {p['positioning']}"),
+        "links_top": links(p, "portfolio", "linkedin", "email"),
+        "links_bottom": links(p, "email", "linkedin", "portfolio", "leetcode", "geeksforgeeks"),
+        "streak": picture("generated/streak", "Current contribution streak, in days")
+        + "\n"
+        + picture("generated/totals", "Total contributions, busiest day and longest streak"),
+        "run": picture("generated/run", "Contributions per day since the first one, with the current streak highlighted", WIDE),
+        "projects": "\n\n".join(project_row(proj) for proj in p["featuredProjects"]),
         "capabilities": "\n".join(
-            f"- **{c['name']}** — {c['detail']} <sub>{c['tools']}</sub>" for c in p.get("capabilities", [])
+            picture(f"sections/build-{c['slug']}", f"{c['name']}: {c['detail']} {', '.join(t['label'] for t in c['tools'])}.")
+            for c in p["capabilities"]
         ),
-        "projects": projects(p),
-        "focus": "\n".join(f"- {item}" for item in p.get("focus", [])),
-        "connect_row": link_row(p["links"], ("linkedin", "portfolio", "email", "leetcode", "geeksforgeeks")),
+        "github": picture("generated/milestones", "GitHub milestones: commits, pull requests, followers, stars and repositories")
+        + "\n"
+        + picture("generated/languages", "Most used languages in public repositories"),
+        "snake": picture("generated/snake", "A snake eating its way through the past year of contributions", WIDE),
+        "now": picture("sections/now", f"{role['title']} at {role['company']}. Working on: {'; '.join(p['focus'])}.")
+        + "\n"
+        + picture("sections/study", "; ".join(f"{e['credential']}, {e['institution']}" for e in p["education"])),
     }
+    text = TEMPLATE.read_text(encoding="utf-8")
     for key, value in blocks.items():
         text = text.replace("{{" + key + "}}", value)
     leftover = re.findall(r"\{\{[^}]+\}\}", text)
@@ -86,12 +62,8 @@ def render(p: dict) -> str:
 
 
 def main() -> int:
-    output = render(load_profile())
-    if README.exists() and README.read_text(encoding="utf-8") == output:
-        print("README.md already current")
-        return 0
-    README.write_text(output, encoding="utf-8", newline="\n")
-    print("README.md rebuilt")
+    README.write_text(render(load_profile()), encoding="utf-8", newline="\n")
+    print("README.md built")
     return 0
 
 

@@ -1,165 +1,125 @@
-"""Render the static, typographic README sections (light + dark) from data/profile.json.
-
-Editorial system: transparent ground, graphite ink, a single ember accent, hairline
-rules and whitespace instead of containers. No photos, no gradients, no framed cards.
-"""
+"""Render the tiles that only change when data/profile.json does."""
 
 from __future__ import annotations
 
+import json
+import re
 import sys
+import urllib.request
 
-from profile_theme import (
-    GENERATED_DIR,
-    MODES,
-    MONO,
-    PALETTE,
-    PROJECTS_DIR,
-    SANS,
-    SECTIONS_DIR,
-    SERIF,
-    esc,
-    load_profile,
-    svg_open,
-    write_if_changed,
-)
+from profile_theme import MODES, PALETTE, ROOT, SECTIONS_DIR, TILE, load_profile, paragraph, svg, text, wrap, write_if_changed
 
-W = 820
+ICONS_PATH = ROOT / "data" / "icons.json"
 
 
-def wrap(text: str, limit: int) -> list[str]:
-    lines: list[str] = []
-    current = ""
-    for word in text.split():
-        if current and len(current) + 1 + len(word) > limit:
-            lines.append(current)
-            current = word
-        else:
-            current = f"{current} {word}".strip()
-    if current:
-        lines.append(current)
-    return lines
+def fetch_icon(slug: str) -> str:
+    """Path data for one Simple Icons glyph (CC0), checked before it goes into an SVG."""
+    if not re.fullmatch(r"[a-z0-9]+", slug):
+        raise RuntimeError(f"invalid icon slug {slug!r}")
+    request = urllib.request.Request(f"https://cdn.simpleicons.org/{slug}", headers={"User-Agent": "profile-readme-generator/3.0"})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        paths = re.findall(r'<path[^>]*\sd="([^"]+)"', response.read().decode("utf-8", errors="replace"))
+    if len(paths) != 1 or not re.fullmatch(r"[MmLlHhVvCcSsQqTtAaZzEe0-9.,\-\s]+", paths[0]):
+        raise RuntimeError(f"unexpected icon payload for {slug}")
+    return paths[0]
 
 
-def tspans(lines: list[str], x: int, first_y: int, leading: int) -> str:
-    return "".join(
-        f'<tspan x="{x}" y="{first_y + i * leading}">{esc(line)}</tspan>' for i, line in enumerate(lines)
+def load_icons(profile: dict) -> dict[str, str]:
+    """Icons are cached in data/icons.json; only newly added tools touch the network."""
+    icons = json.loads(ICONS_PATH.read_text(encoding="utf-8")) if ICONS_PATH.exists() else {}
+    wanted = [tool["slug"] for cap in profile["capabilities"] for tool in cap["tools"]]
+    kept = {slug: icons.get(slug) or fetch_icon(slug) for slug in wanted}
+    write_if_changed(ICONS_PATH, json.dumps(kept, indent=2, sort_keys=True) + "\n")
+    return kept
+
+
+def name_tile(p: dict, c: dict[str, str]) -> str:
+    first, rest = p["name"].split(" ", 1)
+    spacing = ' letter-spacing="-1.5"'
+    return svg(TILE, 136, p["name"], text(-3, 54, first, 60, c["ink"], 700, spacing) + text(-3, 116, rest, 60, c["ink"], 700, spacing))
+
+
+def intro_tile(p: dict, c: dict[str, str]) -> str:
+    body = text(0, 26, p["title"], 18, c["ink"], 600) + paragraph(0, 54, p["positioning"], 18, c["muted"], 40, 26)
+    return svg(TILE, 136, f"{p['title']}. {p['positioning']}", body)
+
+
+def action(y: float, label: str, c: dict[str, str]) -> str:
+    """How every link looks: ink text with a short accent rule under it."""
+    return text(0, y, label, 15, c["ink"], 600) + f'<rect x="0" y="{y + 7:g}" width="22" height="3" fill="{c["accent"]}"/>'
+
+
+def link_tile(label: str, c: dict[str, str]) -> str:
+    width = round(len(label) * 8.2) + 24
+    body = action(22, label, c)
+    return svg(width, 40, label, body)
+
+
+def project_tile(proj: dict, c: dict[str, str]) -> str:
+    body = (
+        text(-1, 34, proj["name"], 28, c["ink"], 700, ' letter-spacing="-.4"')
+        + paragraph(0, 62, proj["summary"], 16, c["muted"], 46, 23)
+        + (action(122, "Open the live site", c) if proj.get("live") else "")
     )
+    return svg(TILE, 146, f"{proj['name']}: {proj['summary']}", body)
 
 
-def masthead(p: dict, mode: str) -> str:
-    c = PALETTE[mode]
-    pos = wrap(p["positioning"], 70)
-    h = 196 + 26 * (len(pos) - 1)
-    return (
-        svg_open(W, h, f"{p['name']} — {p['title']}", f"{p['positioning']} Based in {p['location']}.")
-        + f'  <text x="0" y="20" font-family="{MONO}" font-size="12" fill="{c["muted"]}">@{esc(p["handle"])}  ·  {esc(p["location"])}</text>\n'
-        + f'  <text x="-3" y="88" font-family="{SERIF}" font-size="58" fill="{c["ink"]}">{esc(p["name"])}</text>\n'
-        + f'  <rect x="0" y="110" width="56" height="3" fill="{c["accent"]}"/>\n'
-        + f'  <text x="72" y="116" font-family="{SANS}" font-size="17" fill="{c["ink"]}">{esc(p["title"])}</text>\n'
-        + f'  <text font-family="{SERIF}" font-size="19" fill="{c["muted"]}" font-style="italic">{tspans(pos, 0, 160, 26)}</text>\n'
-        + "</svg>\n"
+def built_tile(proj: dict, c: dict[str, str]) -> str:
+    stack = ", ".join(proj["stack"])
+    signal = wrap(proj["signal"], 48)
+    body = (
+        paragraph(0, 34, proj["signal"], 16, c["ink"], 48, 23)
+        + paragraph(0, 34 + 23 * len(signal) + 5, stack, 15, c["muted"], 50, 22)
+        + action(122, "Read the source", c)
     )
+    return svg(TILE, 146, f"How {proj['name']} is built: {proj['signal']} {stack}", body)
 
 
-def journey(p: dict, mode: str) -> str:
-    c = PALETTE[mode]
-    stops = [("Now", p["role"]["title"], p["role"]["company"])]
-    stops += [("Education", e["credential"], e["institution"]) for e in p["education"]]
-    col = W / len(stops)
-    out: list[str] = [f'<line x1="0" y1="30.5" x2="{W}" y2="30.5" stroke="{c["rule"]}" stroke-width="1"/>']
-    for i, (kicker, head, sub) in enumerate(stops):
-        x = round(i * col)
-        fill = c["accent"] if i == 0 else c["ink"]
-        out.append(
-            f'<circle cx="{x + 5}" cy="30.5" r="5" fill="{fill}"/>'
-            f'<text x="{x}" y="12" font-family="{MONO}" font-size="11" fill="{c["muted"]}">{esc(kicker.lower())}</text>'
-            f'<text font-family="{SERIF}" font-size="19" fill="{c["ink"]}">{tspans(wrap(head, 26), x, 66, 24)}</text>'
-            f'<text x="{x}" y="{66 + 24 * len(wrap(head, 26)) + 2}" font-family="{SANS}" font-size="14" fill="{c["muted"]}">{esc(sub)}</text>'
-        )
-    desc = "; ".join(f"{k}: {h}, {s}" for k, h, s in stops)
-    return svg_open(W, 140, "Experience and education", desc) + "  " + "".join(out) + "\n</svg>\n"
+def capability_tile(cap: dict, icons: dict[str, str], c: dict[str, str]) -> str:
+    body = text(0, 20, cap["name"], 17, c["ink"], 600) + text(0, 44, cap["detail"], 15, c["muted"])
+    for i, tool in enumerate(cap["tools"]):
+        x = i * 98
+        body += f'<path transform="translate({x:g} 60) scale(.75)" fill="{c["ink"]}" d="{icons[tool["slug"]]}"/>'
+        body += text(x + 24, 74, tool["label"], 13, c["ink"])
+    tools = ", ".join(tool["label"] for tool in cap["tools"])
+    return svg(TILE, 104, f"{cap['name']}: {cap['detail']} {tools}", body)
 
 
-def colophon(p: dict, mode: str) -> str:
-    c = PALETTE[mode]
-    rows = [
-        ("name", p["name"]),
-        ("role", p["title"]),
-        ("base", p["location"]),
-        ("builds", "web · apis · data · ai"),
-        ("handle", f"@{p['handle']}"),
-    ]
-    out: list[str] = []
-    for i, (k, v) in enumerate(rows):
-        y = 34 + i * 28
-        out.append(
-            f'<text x="0" y="{y}" font-family="{MONO}" font-size="11" fill="{c["muted"]}">{esc(k)}</text>'
-            f'<text x="120" y="{y}" font-family="{SANS}" font-size="15" fill="{c["ink"]}">{esc(v)}</text>'
-        )
-    mono = p.get("monogram", "")
-    out.append(
-        f'<text x="{W}" y="118" text-anchor="end" font-family="{SERIF}" font-size="88" fill="{c["accent"]}">{esc(mono)}</text>'
-        f'<line x1="0" y1="{34 + len(rows) * 28 - 6}.5" x2="{W}" y2="{34 + len(rows) * 28 - 6}.5" stroke="{c["rule"]}"/>'
-    )
-    desc = "; ".join(f"{k}: {v}" for k, v in rows)
-    return svg_open(W, 34 + len(rows) * 28, "Developer identity", desc) + "  " + "".join(out) + "\n</svg>\n"
+def now_tile(p: dict, c: dict[str, str]) -> str:
+    role = p["role"]
+    body = text(0, 20, role["title"], 17, c["ink"], 600) + text(0, 44, role["company"], 15, c["muted"])
+    for i, item in enumerate(p["focus"]):
+        body += text(0, 78 + i * 24, item, 15, c["muted"])
+    return svg(TILE, 140, f"{role['title']} at {role['company']}. Working on: {'; '.join(p['focus'])}", body)
 
 
-def project(p: dict, index: int, mode: str) -> str:
-    c = PALETTE[mode]
-    summary = wrap(proj_summary(p), 62)
-    hl_y = 96 + 24 * len(summary) + 22
-    status = "live + source" if p.get("live") else "source"
-    out = [
-        f'<text x="0" y="14" font-family="{MONO}" font-size="11" fill="{c["accent"]}">{index:02d}</text>',
-        f'<text x="30" y="14" font-family="{MONO}" font-size="11" fill="{c["muted"]}">{esc(p["category"].lower())}</text>',
-        f'<text x="{W}" y="14" text-anchor="end" font-family="{MONO}" font-size="11" fill="{c["faint"]}">{status}</text>',
-        f'<text x="-2" y="64" font-family="{SERIF}" font-size="40" fill="{c["ink"]}">{esc(p["name"])}</text>',
-        f'<text font-family="{SANS}" font-size="16" fill="{c["ink"]}">{tspans(summary, 0, 96, 24)}</text>',
-        f'<text x="0" y="{hl_y}" font-family="{SERIF}" font-size="15" font-style="italic" fill="{c["muted"]}">{esc(p["signal"])}</text>',
-    ]
-    col = W / max(1, len(p["highlights"]))
-    for i, h in enumerate(p["highlights"]):
-        x = round(i * col)
-        out.append(
-            f'<rect x="{x}" y="{hl_y + 26}" width="18" height="2" fill="{c["accent"]}"/>'
-            f'<text x="{x}" y="{hl_y + 48}" font-family="{MONO}" font-size="12" fill="{c["ink"]}">{esc(h)}</text>'
-        )
-    stack_y = hl_y + 82
-    out.append(f'<line x1="0" y1="{stack_y - 16}.5" x2="{W}" y2="{stack_y - 16}.5" stroke="{c["rule"]}"/>')
-    out.append(
-        f'<text x="0" y="{stack_y + 4}" font-family="{MONO}" font-size="11" fill="{c["muted"]}">{esc("  ·  ".join(p["stack"]).lower())}</text>'
-    )
-    desc = f"{p['name']}: {p['category']}. {proj_summary(p)} {p['signal']} Stack: {', '.join(p['stack'])}."
-    return svg_open(W, stack_y + 12, f"Project {index:02d} — {p['name']}", desc) + "  " + "".join(out) + "\n</svg>\n"
-
-
-def proj_summary(p: dict) -> str:
-    return p.get("summary") or p["category"]
-
-
-def streak_fallback(mode: str) -> str:
-    c = PALETTE[mode]
-    return (
-        svg_open(560, 90, "GitHub streak refreshing", "The streak snapshot is refreshing; the contribution calendar below is current.")
-        + f'  <text x="280" y="40" text-anchor="middle" font-family="{SERIF}" font-size="22" fill="{c["ink"]}">Streak snapshot refreshing</text>\n'
-        + f'  <rect x="252" y="56" width="56" height="2" fill="{c["accent"]}"/>\n'
-        + f'  <text x="280" y="80" text-anchor="middle" font-family="{MONO}" font-size="11" fill="{c["muted"]}">the calendar below is live data</text>\n'
-        + "</svg>\n"
-    )
+def study_tile(p: dict, c: dict[str, str]) -> str:
+    body = ""
+    for i, e in enumerate(p["education"]):
+        body += text(0, 20 + i * 58, e["credential"], 17, c["ink"], 600) + text(0, 44 + i * 58, e["institution"], 15, c["muted"])
+    return svg(TILE, 140, "; ".join(f"{e['credential']}, {e['institution']}" for e in p["education"]), body)
 
 
 def main() -> int:
     p = load_profile()
-    written = 0
+    icons = load_icons(p)
+    expected = set()
     for mode in MODES:
-        written += write_if_changed(SECTIONS_DIR / f"masthead-{mode}.svg", masthead(p, mode))
-        written += write_if_changed(SECTIONS_DIR / f"journey-{mode}.svg", journey(p, mode))
-        written += write_if_changed(SECTIONS_DIR / f"colophon-{mode}.svg", colophon(p, mode))
-        written += write_if_changed(GENERATED_DIR / f"streak-fallback-{mode}.svg", streak_fallback(mode))
-        for i, proj in enumerate(p["featuredProjects"], start=1):
-            written += write_if_changed(PROJECTS_DIR / f"{proj['slug']}-{mode}.svg", project(proj, i, mode))
-    print(f"sections rendered; {written} file(s) changed")
+        c = PALETTE[mode]
+        tiles = {"name": name_tile(p, c), "intro": intro_tile(p, c), "now": now_tile(p, c), "study": study_tile(p, c)}
+        tiles |= {f"link-{key}": link_tile(link["label"], c) for key, link in p["links"].items()}
+        for proj in p["featuredProjects"]:
+            tiles[f"project-{proj['slug']}"] = project_tile(proj, c)
+            tiles[f"built-{proj['slug']}"] = built_tile(proj, c)
+        for cap in p["capabilities"]:
+            tiles[f"build-{cap['slug']}"] = capability_tile(cap, icons, c)
+        for name, content in tiles.items():
+            path = SECTIONS_DIR / f"{name}-{mode}.svg"
+            expected.add(path)
+            write_if_changed(path, content)
+    for stale in set(SECTIONS_DIR.glob("*.svg")) - expected:
+        stale.unlink()
+    print(f"{len(expected)} section tiles current")
     return 0
 
 

@@ -1,11 +1,7 @@
-"""Snapshot GitHub stats, top languages and a trophy case as on-palette SVGs (light + dark).
+"""Snapshot GitHub milestones and top languages as two matching tiles.
 
-Replaces the github-readme-stats / github-profile-trophy widgets: the public trophy
-instance returns 402 DEPLOYMENT_DISABLED and the stats instance is rate-limited, and
-neither can render the profile's typographic, frameless style. Data comes from the
-GitHub GraphQL API (GITHUB_TOKEN in Actions) with an unauthenticated REST fallback.
-
-fetch -> validate -> keep previous snapshot on failure -> write only if changed.
+Data comes from the GraphQL API (GITHUB_TOKEN in Actions) with an unauthenticated REST
+fallback. If a refresh fails or looks wrong, the previous snapshot stays.
 """
 
 from __future__ import annotations
@@ -14,16 +10,15 @@ import datetime as dt
 import json
 import os
 import sys
-import urllib.error
 import urllib.parse
 import urllib.request
 
-from github_calendar import parse_streak_metrics
-from profile_theme import GENERATED_DIR, MODES, MONO, PALETTE, SERIF, compact, esc, load_profile, svg_open, write_if_changed
+from profile_theme import GENERATED_DIR, MODES, PALETTE, TILE, load_profile, svg, text, write_if_changed
 
 API = "https://api.github.com"
-WIDTH = 820
-OUTPUTS = ("stats", "languages", "trophies")
+OUTPUTS = ("milestones", "languages")
+MARKS = (10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000)
+ROW = 36
 
 QUERY = """
 query($login: String!) {
@@ -115,155 +110,72 @@ def validate(data: dict) -> str | None:
     return None
 
 
-def current_streak() -> int | None:
-    path = GENERATED_DIR / "streak-light.svg"
-    if not path.exists():
-        return None
-    metrics = parse_streak_metrics(path.read_text(encoding="utf-8", errors="replace"))
-    return metrics["current"] if metrics else None
-
-
-# --------------------------------------------------------------------------- rendering
-
-
-def figure_row(items: list[tuple[str, str]], c: dict[str, str], y: int, accent_first: bool = False) -> str:
-    col = WIDTH / len(items)
-    out: list[str] = []
-    for i, (value, label) in enumerate(items):
-        x = round(i * col)
-        fill = c["accent"] if accent_first and i == 0 else c["ink"]
-        out.append(
-            f'<text x="{x}" y="{y}" font-family="{SERIF}" font-size="40" fill="{fill}">{esc(value)}</text>'
-            f'<text x="{x}" y="{y + 24}" font-family="{MONO}" font-size="11" fill="{c["muted"]}">{esc(label)}</text>'
-        )
-        if i:
-            out.append(f'<line x1="{x - 14}" y1="{y - 34}" x2="{x - 14}" y2="{y + 28}" stroke="{c["rule"]}" stroke-width="1"/>')
-    return "".join(out)
-
-
-def render_stats(data: dict, mode: str) -> str:
-    c = PALETTE[mode]
-    items = [
-        (compact(data["commits"]), "commits, past year"),
-        (compact(data["prs"]), "pull requests"),
-        (compact(data["stars"]), "stars earned"),
-        (compact(data["repos"]), "public repositories"),
-    ]
-    if data.get("contributed") is not None:
-        items.append((compact(data["contributed"]), "repos contributed to"))
-    else:
-        items.append((compact(data["issues"]), "issues opened"))
-    desc = "; ".join(f"{v} {l}" for v, l in items)
+def bar(y: float, share: float, c: dict[str, str]) -> str:
+    width = TILE - 16
     return (
-        svg_open(WIDTH, 96, "GitHub stats", desc)
-        + "  "
-        + figure_row(items, c, 56)
-        + "\n</svg>\n"
+        f'<rect x="0" y="{y:g}" width="{width}" height="3" fill="{c["rule"]}"/>'
+        f'<rect x="0" y="{y:g}" width="{max(3, width * min(1, share)):.1f}" height="3" fill="{c["accent"]}"/>'
     )
+
+
+def render_rows(heading: str, rows: list[tuple[str, str, str, float]], c: dict[str, str]) -> str:
+    """Rows of (strong text, label, right-hand note, share of the bar to fill)."""
+    out = text(0, 18, heading, 16, c["ink"], 600)
+    for i, (strong, label, note, share) in enumerate(rows):
+        y = 52 + i * ROW
+        out += (
+            f'<text x="0" y="{y}" font-size="15" fill="{c["muted"]}">'
+            f'<tspan fill="{c["ink"]}" font-weight="600">{strong}</tspan>{" " + label if label else ""}</text>'
+            + text(TILE - 16, y, note, 14, c["muted"], 400, ' text-anchor="end"')
+            + bar(y + 9, share, c)
+        )
+    return svg(TILE, 52 + len(rows) * ROW, f"{heading}: " + "; ".join(f"{s} {l} {n}".replace("  ", " ") for s, l, n, _ in rows), out)
+
+
+def render_milestones(data: dict, mode: str) -> str:
+    rows = []
+    for key, label in (
+        ("commits", "commits this past year"),
+        ("prs", "pull requests"),
+        ("followers", "followers"),
+        ("stars", "stars"),
+        ("repos", "public repositories"),
+    ):
+        value = data[key]
+        goal = next((m for m in MARKS if m > value), value)
+        rows.append((f"{value:,}", label, f"next {goal:,}", value / goal if goal else 0))
+    return render_rows("Milestones", rows, PALETTE[mode])
 
 
 def render_languages(data: dict, mode: str) -> str:
-    c = PALETTE[mode]
-    tones = [c["accent"], c["ramp4"], c["ramp3"], c["ramp2"], c["ramp1"], c["faint"]]
     ranked = sorted(data["languages"].items(), key=lambda kv: kv[1], reverse=True)
-    top = ranked[:5]
-    rest = sum(v for _, v in ranked[5:])
-    if rest:
-        top.append(("Other", rest))
-    total = sum(v for _, v in top) or 1
-    bar: list[str] = []
-    legend: list[str] = []
-    x = 0.0
-    for i, (name, size) in enumerate(top):
-        w = WIDTH * size / total
-        bar.append(f'<rect x="{x:.1f}" y="18" width="{max(w - 2, 1):.1f}" height="6" fill="{tones[i]}"/>')
-        x += w
-        lx = (i % 3) * (WIDTH / 3)
-        ly = 58 + (i // 3) * 26
-        legend.append(
-            f'<rect x="{lx:.0f}" y="{ly - 8}" width="8" height="8" fill="{tones[i]}"/>'
-            f'<text x="{lx + 16:.0f}" y="{ly}" font-family="{MONO}" font-size="12" fill="{c["ink"]}">{esc(name)}</text>'
-            f'<text x="{lx + 200:.0f}" y="{ly}" font-family="{MONO}" font-size="12" fill="{c["muted"]}" text-anchor="end">{100 * size / total:.1f}%</text>'
-        )
-    desc = ", ".join(f"{n} {100 * s / total:.1f}%" for n, s in top)
-    height = 58 + ((len(top) - 1) // 3) * 26 + 14
-    return (
-        svg_open(WIDTH, height, "Most used languages", f"Share of code by bytes across public repositories: {desc}")
-        + f'  <text x="0" y="8" font-family="{MONO}" font-size="11" fill="{c["muted"]}">languages by bytes, public repositories</text>\n'
-        + f"  {''.join(bar)}\n  {''.join(legend)}\n</svg>\n"
-    )
-
-
-TIERS = ("I", "II", "III", "IV", "V")
-
-
-def tier(value: int, thresholds: tuple[int, ...]) -> int:
-    return sum(1 for t in thresholds if value >= t)
-
-
-def render_trophies(data: dict, streak: int | None, mode: str) -> str:
-    c = PALETTE[mode]
-    years = max(0, (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(data["created"].replace("Z", "+00:00"))).days)
-    marks: list[tuple[str, str, int]] = []
-    if streak is not None:
-        marks.append((f"{streak}", "day streak", tier(streak, (7, 30, 100, 365, 730))))
-    marks += [
-        (compact(data["commits"]), "commits / year", tier(data["commits"], (50, 200, 500, 1000, 2500))),
-        (compact(data["prs"]), "pull requests", tier(data["prs"], (5, 25, 75, 150, 500))),
-        (compact(data["stars"]), "stars", tier(data["stars"], (5, 25, 75, 200, 1000))),
-        (compact(data["repos"]), "repositories", tier(data["repos"], (5, 15, 30, 50, 100))),
-        (compact(data["followers"]), "followers", tier(data["followers"], (10, 50, 150, 500, 2000))),
-    ]
-    marks = marks[:6]
-    col = WIDTH / len(marks)
-    out: list[str] = []
-    for i, (value, label, level) in enumerate(marks):
-        x = round(i * col)
-        ticks = "".join(
-            f'<rect x="{x + k * 10}" y="16" width="6" height="6" fill="{c["accent"] if k < level else c["rule"]}"/>'
-            for k in range(5)
-        )
-        tier_name = f"tier {TIERS[level - 1]}" if level else "unranked"
-        out.append(
-            ticks
-            + f'<text x="{x + 56}" y="23" font-family="{MONO}" font-size="10" fill="{c["faint"]}">{tier_name}</text>'
-            + f'<text x="{x}" y="66" font-family="{SERIF}" font-size="34" fill="{c["accent"]}">{esc(value)}</text>'
-            + f'<text x="{x}" y="88" font-family="{MONO}" font-size="11" fill="{c["muted"]}">{esc(label)}</text>'
-        )
-    desc = "; ".join(f"{v} {l} (tier {lvl} of 5)" for v, l, lvl in marks) + f"; on GitHub {years // 365 or 1} year(s)"
-    return svg_open(WIDTH, 100, "Trophy case", desc) + "  " + "".join(out) + "\n</svg>\n"
+    total = sum(size for _, size in ranked)
+    rows = [(name, "", f"{100 * size / total:.0f}%", size / total) for name, size in ranked[:5]]
+    return render_rows("Languages in public repositories", rows, PALETTE[mode])
 
 
 def main() -> int:
     login = load_profile()["handle"]
     data: dict | None = None
     errors: list[str] = []
-    fetchers = (fetch_graphql, fetch_rest) if os.environ.get("GITHUB_TOKEN") else (fetch_rest,)
-    for fetcher in fetchers:
+    for fetcher in (fetch_graphql, fetch_rest) if os.environ.get("GITHUB_TOKEN") else (fetch_rest,):
         try:
             candidate = fetcher(login)
             problem = validate(candidate)
-            if problem is None:
-                data = candidate
-                break
-            errors.append(f"{fetcher.__name__}: {problem}")
-        except (urllib.error.URLError, TimeoutError, OSError, RuntimeError, KeyError, ValueError) as exc:
-            errors.append(f"{fetcher.__name__}: {exc}")
-
+        except (OSError, RuntimeError, KeyError, ValueError) as exc:
+            problem = str(exc)
+        if problem is None:
+            data = candidate
+            break
+        errors.append(f"{fetcher.__name__}: {problem}")
     if data is None:
-        existing = all((GENERATED_DIR / f"{o}-{m}.svg").exists() for o in OUTPUTS for m in MODES)
-        print(f"stats refresh rejected ({'; '.join(errors)}); {'keeping previous snapshots' if existing else 'no snapshot yet'}")
-        return 0 if existing else 1
-
-    streak = current_streak()
+        have = all((GENERATED_DIR / f"{o}-{m}.svg").exists() for o in OUTPUTS for m in MODES)
+        print(f"stats refresh rejected ({'; '.join(errors)}); {'keeping previous snapshot' if have else 'no snapshot yet'}")
+        return 0 if have else 1
     for mode in MODES:
-        for name, svg in (
-            ("stats", render_stats(data, mode)),
-            ("languages", render_languages(data, mode)),
-            ("trophies", render_trophies(data, streak, mode)),
-        ):
-            changed = write_if_changed(GENERATED_DIR / f"{name}-{mode}.svg", svg)
-            print(f"{name}-{mode}.svg: {'updated' if changed else 'already current'}")
+        write_if_changed(GENERATED_DIR / f"milestones-{mode}.svg", render_milestones(data, mode))
+        write_if_changed(GENERATED_DIR / f"languages-{mode}.svg", render_languages(data, mode))
+    print("milestones and languages rendered")
     return 0
 
 

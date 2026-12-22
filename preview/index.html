@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Profile README preview</title>
   <style>
-    :root { --page: #ffffff; --text: #1C1B19; --muted: #6E6A63; --rule: #DCD8D0; --accent: #D9531E; }
-    body.dark { --page: #0d1117; --text: #ECE9E3; --muted: #9C978E; --rule: #383530; --accent: #E8663A; }
-    body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.6 -apple-system, "Segoe UI", sans-serif; }
-    .bar { display: flex; justify-content: center; gap: 16px; padding: 12px; font: 12px ui-monospace, Consolas, monospace; color: var(--muted); }
-    .bar button { background: none; border: 0; border-bottom: 1px solid var(--rule); color: var(--text); cursor: pointer; font: inherit; padding: 2px 0; }
-    .bar button[aria-pressed="true"] { border-color: var(--accent); }
-    main { width: min(830px, calc(100% - 32px)); margin: 24px auto 80px; }
-    h2 { font-weight: 600; font-size: 1.5em; border-bottom: 1px solid var(--rule); padding-bottom: .3em; margin-top: 2em; }
-    a { color: var(--accent); text-decoration: none; }
-    img { max-width: 100%; }
-    sub { color: var(--muted); }
+    /* Approximates GitHub's README column so tile wrapping matches the real page. */
+    :root { --page: #ffffff; --text: #1f1f1f; --rule: #e2e2e2; }
+    body.dark { --page: #0d1117; --text: #f0f0f0; --rule: #333333; }
+    body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.5 -apple-system, "Segoe UI", sans-serif; }
+    .bar { display: flex; justify-content: center; gap: 16px; padding: 12px; }
+    .bar button { background: none; border: 0; border-bottom: 2px solid transparent; color: inherit; cursor: pointer; font: inherit; }
+    .bar button[aria-pressed="true"] { border-color: currentColor; }
+    main { max-width: 838px; margin: 24px auto 80px; padding: 0 16px; }
+    h3 { font-size: 1.25em; margin: 24px 0 16px; }
+    p { margin: 0 0 16px; }
+    img { max-width: 100%; vertical-align: middle; }
   </style>
 </head>
 <body>
@@ -34,7 +34,7 @@
       for (const line of md.split("\n")) {
         if (line.startsWith("- ")) { if (!list) { out.push("<ul>"); list = true; } out.push("<li>" + inline(line.slice(2)) + "</li>"); continue; }
         if (list) { out.push("</ul>"); list = false; }
-        if (line.startsWith("## ")) out.push("<h2>" + inline(line.slice(3)) + "</h2>");
+        if (line.startsWith("### ")) out.push("<h3>" + inline(line.slice(4)) + "</h3>");
         else if (line.trim() === "") out.push("");
         else out.push(line.startsWith("<") ? line : "<p>" + inline(line) + "</p>");
       }

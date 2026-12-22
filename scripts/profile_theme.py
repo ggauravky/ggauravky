@@ -1,8 +1,7 @@
-"""Shared palette, typography and helpers for every generated profile asset.
+"""Shared palette, type and tile helpers. Every generated asset reads from here.
 
-One near-monochrome base (graphite ink on a transparent ground) plus exactly one
-accent hue: ember. Every SVG generator and every third-party colour parameter
-reads from here so the whole profile stays on a single system.
+Text lives in 400px tiles: two sit side by side on a desktop profile and wrap to one
+column on a phone, so type never shrinks below a readable size.
 """
 
 from __future__ import annotations
@@ -15,41 +14,39 @@ ROOT = Path(__file__).resolve().parents[1]
 PROFILE_PATH = ROOT / "data" / "profile.json"
 GENERATED_DIR = ROOT / "assets" / "generated"
 SECTIONS_DIR = ROOT / "assets" / "sections"
-PROJECTS_DIR = ROOT / "assets" / "projects"
 
 MODES = ("light", "dark")
+TILE = 400
+WIDE = 804
 
+# Neutral greys plus one accent (marigold). snake.yml repeats the ramp; validate-assets.py checks it matches.
 PALETTE: dict[str, dict[str, str]] = {
     "light": {
-        "ink": "#1C1B19",
-        "muted": "#6E6A63",
-        "faint": "#A39E95",
-        "rule": "#DCD8D0",
-        "accent": "#D9531E",
-        # Contribution ramp: rule grey -> ember, same hue throughout.
-        "ramp0": "#EBE8E2",
-        "ramp1": "#F2C9B4",
-        "ramp2": "#E99A72",
-        "ramp3": "#DE6B37",
-        "ramp4": "#B8410F",
+        "ink": "#1F1F1F",
+        "muted": "#666666",
+        "rule": "#E2E2E2",
+        "accent": "#B97900",
+        "ramp0": "#EBEBEB",
+        "ramp1": "#F3DFB0",
+        "ramp2": "#E2B95C",
+        "ramp3": "#C08A1A",
+        "ramp4": "#8A5A00",
     },
     "dark": {
-        "ink": "#ECE9E3",
-        "muted": "#9C978E",
-        "faint": "#6B675F",
-        "rule": "#383530",
-        "accent": "#E8663A",
-        "ramp0": "#2A2825",
-        "ramp1": "#5C3221",
-        "ramp2": "#93431F",
-        "ramp3": "#C9551F",
-        "ramp4": "#F07A4A",
+        "ink": "#F0F0F0",
+        "muted": "#9E9E9E",
+        "rule": "#333333",
+        "accent": "#F0B43C",
+        "ramp0": "#262626",
+        "ramp1": "#4A3A14",
+        "ramp2": "#80601A",
+        "ramp3": "#BC8A26",
+        "ramp4": "#F0B43C",
     },
 }
 
-SERIF = "'Iowan Old Style','Charter','Georgia','Times New Roman',serif"
-SANS = "-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif"
-MONO = "ui-monospace,'SFMono-Regular','Cascadia Mono',Consolas,monospace"
+# The same stack GitHub uses, so the tiles read as part of the page.
+FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
 
 
 def load_profile() -> dict:
@@ -60,16 +57,34 @@ def esc(value: object) -> str:
     return html.escape(str(value), quote=True)
 
 
-def svg_open(width: int, height: int, title: str, desc: str) -> str:
+def svg(width: int, height: int, title: str, body: str) -> str:
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
-        f'viewBox="0 0 {width} {height}" role="img" aria-labelledby="t d">\n'
-        f'  <title id="t">{esc(title)}</title>\n  <desc id="d">{esc(desc)}</desc>\n'
+        f'viewBox="0 0 {width} {height}" role="img" aria-labelledby="t" font-family="{FONT}">\n'
+        f'<title id="t">{esc(title)}</title>\n{body}\n</svg>\n'
     )
 
 
-def write_if_changed(path: Path, text: str) -> bool:
-    payload = text.encode("utf-8")
+def text(x: float, y: float, value: object, size: int, fill: str, weight: int = 400, extra: str = "") -> str:
+    return f'<text x="{x:g}" y="{y:g}" font-size="{size}" font-weight="{weight}" fill="{fill}"{extra}>{esc(value)}</text>'
+
+
+def wrap(value: str, limit: int) -> list[str]:
+    lines: list[str] = []
+    for word in value.split():
+        if lines and len(lines[-1]) + 1 + len(word) <= limit:
+            lines[-1] += f" {word}"
+        else:
+            lines.append(word)
+    return lines
+
+
+def paragraph(x: float, y: float, value: str, size: int, fill: str, limit: int, leading: int) -> str:
+    return "".join(text(x, y + i * leading, line, size, fill) for i, line in enumerate(wrap(value, limit)))
+
+
+def write_if_changed(path: Path, content: str) -> bool:
+    payload = content.encode("utf-8")
     if path.exists() and path.read_bytes() == payload:
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -77,30 +92,10 @@ def write_if_changed(path: Path, text: str) -> bool:
     return True
 
 
-def compact(n: int) -> str:
-    if n >= 10_000:
-        return f"{n / 1000:.0f}k"
-    if n >= 1_000:
-        return f"{n / 1000:.1f}k".replace(".0k", "k")
-    return f"{n:,}"
-
-
-STREAK_START = "<!-- streak:start -->"
-STREAK_END = "<!-- streak:end -->"
-STREAK_ALT = "GitHub contribution streak — total contributions, current streak and longest streak"
-STREAK_FALLBACK_ALT = "GitHub activity is refreshing; the contribution calendar below remains current"
-
-
-def picture(asset: str, alt: str, width: str = "100%") -> str:
-    """Light/dark <picture> pointing only at committed local assets (./assets/<asset>-{mode}.svg)."""
+def picture(asset: str, alt: str, width: int | None = TILE) -> str:
+    """One-line light/dark <picture> of a committed asset (one line: stray whitespace would break tile rows)."""
+    size = f' width="{width}"' if width else ""
     return (
-        "<picture>\n"
-        f'  <source media="(prefers-color-scheme: dark)" srcset="./assets/{asset}-dark.svg" />\n'
-        f'  <img src="./assets/{asset}-light.svg" alt="{esc(alt)}" width="{width}" />\n'
-        "</picture>"
+        f'<picture><source media="(prefers-color-scheme: dark)" srcset="./assets/{asset}-dark.svg" />'
+        f'<img src="./assets/{asset}-light.svg" alt="{esc(alt)}"{size} /></picture>'
     )
-
-
-def streak_block(prefix: str = "streak", alt: str = STREAK_ALT) -> str:
-    """The single, uniquely-marked README block that update-streak.py pattern-matches."""
-    return f"{STREAK_START}\n{picture(f'generated/{prefix}', alt, '560')}\n{STREAK_END}"
