@@ -7,7 +7,8 @@ import re
 import sys
 import urllib.request
 
-from profile_theme import MODES, PALETTE, ROOT, SECTIONS_DIR, TILE, load_profile, paragraph, svg, text, wrap, write_if_changed
+from profile_theme import MODES, PALETTE, ROOT, SECTIONS_DIR, TILE, load_profile, paragraph, svg, text, write_if_changed
+from project_art import ART
 
 ICONS_PATH = ROOT / "data" / "icons.json"
 
@@ -55,24 +56,21 @@ def link_tile(label: str, c: dict[str, str]) -> str:
     return svg(width, 40, label, body)
 
 
+def art_tile(proj: dict, c: dict[str, str]) -> str:
+    draw = ART.get(proj["slug"])
+    live = action(162, "Open the live site", c) if proj.get("live") else ""
+    return svg(TILE, 190, f"Illustration for {proj['name']}: {proj['signal']}", (draw(c) if draw else "") + live)
+
+
 def project_tile(proj: dict, c: dict[str, str]) -> str:
-    body = (
-        text(-1, 34, proj["name"], 28, c["ink"], 700, ' letter-spacing="-.4"')
-        + paragraph(0, 62, proj["summary"], 16, c["muted"], 46, 23)
-        + (action(122, "Open the live site", c) if proj.get("live") else "")
-    )
-    return svg(TILE, 146, f"{proj['name']}: {proj['summary']}", body)
-
-
-def built_tile(proj: dict, c: dict[str, str]) -> str:
     stack = ", ".join(proj["stack"])
-    signal = wrap(proj["signal"], 48)
     body = (
-        paragraph(0, 34, proj["signal"], 16, c["ink"], 48, 23)
-        + paragraph(0, 34 + 23 * len(signal) + 5, stack, 15, c["muted"], 50, 22)
-        + action(122, "Read the source", c)
+        text(-1, 26, proj["name"], 30, c["ink"], 700, ' letter-spacing="-.5"')
+        + paragraph(0, 56, proj["summary"], 16, c["ink"], 48, 23)
+        + paragraph(0, 109, stack, 15, c["muted"], 50, 22)
+        + action(162, "Read the source", c)
     )
-    return svg(TILE, 146, f"How {proj['name']} is built: {proj['signal']} {stack}", body)
+    return svg(TILE, 190, f"{proj['name']}: {proj['summary']} {stack}", body)
 
 
 def capability_tile(cap: dict, icons: dict[str, str], c: dict[str, str]) -> str:
@@ -110,7 +108,7 @@ def main() -> int:
         tiles |= {f"link-{key}": link_tile(link["label"], c) for key, link in p["links"].items()}
         for proj in p["featuredProjects"]:
             tiles[f"project-{proj['slug']}"] = project_tile(proj, c)
-            tiles[f"built-{proj['slug']}"] = built_tile(proj, c)
+            tiles[f"art-{proj['slug']}"] = art_tile(proj, c)
         for cap in p["capabilities"]:
             tiles[f"build-{cap['slug']}"] = capability_tile(cap, icons, c)
         for name, content in tiles.items():

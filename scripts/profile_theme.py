@@ -22,6 +22,7 @@ WIDE = 804
 # Neutral greys plus one accent (marigold). snake.yml repeats the ramp; validate-assets.py checks it matches.
 PALETTE: dict[str, dict[str, str]] = {
     "light": {
+        "page": "#FFFFFF",  # only for marks cut out of an accent shape
         "ink": "#1F1F1F",
         "muted": "#666666",
         "rule": "#E2E2E2",
@@ -33,6 +34,7 @@ PALETTE: dict[str, dict[str, str]] = {
         "ramp4": "#8A5A00",
     },
     "dark": {
+        "page": "#1A1A1A",
         "ink": "#F0F0F0",
         "muted": "#9E9E9E",
         "rule": "#333333",

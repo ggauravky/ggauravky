@@ -21,12 +21,15 @@ def links(p: dict, *keys: str) -> str:
 
 
 def project_row(proj: dict) -> str:
-    stack = ", ".join(proj["stack"])
+    """Details (open the source), then the drawing (opens the live site when there is one)."""
     target = proj.get("live") or proj["repository"]
-    where = "live site" if proj.get("live") else "repository"
-    left = picture(f"sections/project-{proj['slug']}", f"{proj['name']}: {proj['summary']} Open the {where}.")
-    right = picture(f"sections/built-{proj['slug']}", f"{proj['signal']} Built with {stack}. Read the source.")
-    return f"<p>{linked(target, left)}\n{linked(proj['repository'], right)}</p>"
+    where = "live site" if proj.get("live") else "source"
+    art = picture(f"sections/art-{proj['slug']}", f"{proj['name']}: {proj['signal']} Open the {where}.")
+    details = picture(
+        f"sections/project-{proj['slug']}",
+        f"{proj['name']}, {proj['category'].lower()}. {proj['summary']} Built with {', '.join(proj['stack'])}. Read the source.",
+    )
+    return f"<p>{linked(proj['repository'], details)}\n{linked(target, art)}</p>"
 
 
 def render(p: dict) -> str:
@@ -35,9 +38,9 @@ def render(p: dict) -> str:
         "masthead": picture("sections/name", p["name"]) + "\n" + picture("sections/intro", f"{p['title']}. {p['positioning']}"),
         "links_top": links(p, "portfolio", "linkedin", "email"),
         "links_bottom": links(p, "email", "linkedin", "portfolio", "leetcode", "geeksforgeeks"),
-        "streak": picture("generated/streak", "Current contribution streak, in days")
+        "streak": picture("generated/streak", "Total contributions, current streak and longest streak", 500)
         + "\n"
-        + picture("generated/totals", "Total contributions, busiest day and longest streak"),
+        + picture("generated/pace", "Days until the next streak milestone, daily average and best day", 300),
         "run": picture("generated/run", "Contributions per day since the first one, with the current streak highlighted", WIDE),
         "projects": "\n\n".join(project_row(proj) for proj in p["featuredProjects"]),
         "capabilities": "\n".join(

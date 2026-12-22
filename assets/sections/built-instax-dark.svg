@@ -1,4 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="400" height="146" viewBox="0 0 400 146" role="img" aria-labelledby="t" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
-<title id="t">How InstaX is built: Optimistic UI, indexed Prisma queries and server-rendered views. Next.js 16, TypeScript, Prisma, PostgreSQL, Clerk</title>
-<text x="0" y="34" font-size="16" font-weight="400" fill="#F0F0F0">Optimistic UI, indexed Prisma queries and</text><text x="0" y="57" font-size="16" font-weight="400" fill="#F0F0F0">server-rendered views.</text><text x="0" y="85" font-size="15" font-weight="400" fill="#9E9E9E">Next.js 16, TypeScript, Prisma, PostgreSQL, Clerk</text><text x="0" y="122" font-size="15" font-weight="600" fill="#F0F0F0">Read the source</text><rect x="0" y="129" width="22" height="3" fill="#F0B43C"/>
-</svg>
